@@ -1,0 +1,74 @@
+[
+  {
+    "name": "ZeroShot_3Cohort_EffNetB0->EyePACS_Test",
+    "n": 354,
+    "accuracy_pct": 37.85,
+    "qwk": 0.4982,
+    "macro_f1": 0.3408,
+    "macro_roc_auc": 0.7015,
+    "cov70_acc_pct": 39.27,
+    "cov70_qwk": 0.5693,
+    "cov50_acc_pct": 40.68,
+    "cov50_qwk": 0.6289
+  },
+  {
+    "name": "4Cohort_EffNetV2S_APTOS_Test",
+    "n": 550,
+    "accuracy_pct": 83.45,
+    "qwk": 0.8982,
+    "macro_f1": 0.6739,
+    "macro_roc_auc": 0.9406,
+    "cov70_acc_pct": 93.25,
+    "cov70_qwk": 0.9574,
+    "cov50_acc_pct": 97.82,
+    "cov50_qwk": 0.9836
+  },
+  {
+    "name": "4Cohort_EffNetV2S_IDRiD_Test",
+    "n": 103,
+    "accuracy_pct": 63.11,
+    "qwk": 0.7905,
+    "macro_f1": 0.4947,
+    "macro_roc_auc": 0.8782,
+    "cov70_acc_pct": 76.39,
+    "cov70_qwk": 0.8668,
+    "cov50_acc_pct": 82.35,
+    "cov50_qwk": 0.9101
+  },
+  {
+    "name": "4Cohort_EffNetV2S_Messidor2_Test",
+    "n": 262,
+    "accuracy_pct": 76.72,
+    "qwk": 0.8182,
+    "macro_f1": 0.7377,
+    "macro_roc_auc": 0.907,
+    "cov70_acc_pct": 85.25,
+    "cov70_qwk": 0.8958,
+    "cov50_acc_pct": 87.02,
+    "cov50_qwk": 0.9113
+  },
+  {
+    "name": "4Cohort_EffNetV2S_EyePACS_Test",
+    "n": 354,
+    "accuracy_pct": 55.08,
+    "qwk": 0.7748,
+    "macro_f1": 0.5478,
+    "macro_roc_auc": 0.8592,
+    "cov70_acc_pct": 62.75,
+    "cov70_qwk": 0.8535,
+    "cov50_acc_pct": 67.23,
+    "cov50_qwk": 0.8721
+  },
+  {
+    "name": "4Cohort_EffNetV2S_All4Combined",
+    "n": 1269,
+    "accuracy_pct": 72.58,
+    "qwk": 0.8588,
+    "macro_f1": 0.6613,
+    "macro_roc_auc": 0.9241,
+    "cov70_acc_pct": 83.45,
+    "cov70_qwk": 0.9306,
+    "cov50_acc_pct": 89.43,
+    "cov50_qwk": 0.9522
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "name": "ZeroShot_APTOS->IDRiD_EffNetB0",
+    "n": 516,
+    "accuracy_pct": 50.97,
+    "qwk": 0.6921,
+    "macro_f1": 0.383,
+    "macro_roc_auc": 0.7707,
+    "cov50_acc_pct": 61.24,
+    "cov50_qwk": 0.7333
+  },
+  {
+    "name": "ZeroShot_APTOS->IDRiD_DenseNet121",
+    "n": 516,
+    "accuracy_pct": 44.96,
+    "qwk": 0.6437,
+    "macro_f1": 0.3741,
+    "macro_roc_auc": 0.7922,
+    "cov50_acc_pct": 48.84,
+    "cov50_qwk": 0.6631
+  },
+  {
+    "name": "MultiCohort_EffNetB0_on_APTOS_Test",
+    "n": 550,
+    "accuracy_pct": 82.36,
+    "qwk": 0.8877,
+    "macro_f1": 0.6659,
+    "macro_roc_auc": 0.9105,
+    "cov50_acc_pct": 93.09,
+    "cov50_qwk": 0.9221
+  },
+  {
+    "name": "MultiCohort_EffNetB0_on_IDRiD_Test",
+    "n": 103,
+    "accuracy_pct": 50.49,
+    "qwk": 0.6038,
+    "macro_f1": 0.3539,
+    "macro_roc_auc": 0.8311,
+    "cov50_acc_pct": 54.9,
+    "cov50_qwk": 0.8
+  },
+  {
+    "name": "MultiCohort_EffNetB0_on_Combined",
+    "n": 653,
+    "accuracy_pct": 77.64,
+    "qwk": 0.8449,
+    "macro_f1": 0.6455,
+    "macro_roc_auc": 0.9084,
+    "cov50_acc_pct": 92.64,
+    "cov50_qwk": 0.9263
+  },
+  {
+    "name": "MultiCohort_DenseNet121_on_APTOS_Test",
+    "n": 550,
+    "accuracy_pct": 81.27,
+    "qwk": 0.8894,
+    "macro_f1": 0.643,
+    "macro_roc_auc": 0.9135,
+    "cov50_acc_pct": 96.0,
+    "cov50_qwk": 0.9841
+  },
+  {
+    "name": "MultiCohort_DenseNet121_on_IDRiD_Test",
+    "n": 103,
+    "accuracy_pct": 53.4,
+    "qwk": 0.644,
+    "macro_f1": 0.4245,
+    "macro_roc_auc": 0.8135,
+    "cov50_acc_pct": 68.63,
+    "cov50_qwk": 0.7746
+  },
+  {
+    "name": "MultiCohort_DenseNet121_on_Combined",
+    "n": 653,
+    "accuracy_pct": 77.34,
+    "qwk": 0.8568,
+    "macro_f1": 0.6328,
+    "macro_roc_auc": 0.9146,
+    "cov50_acc_pct": 94.17,
+    "cov50_qwk": 0.9684
+  }
+]

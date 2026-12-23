@@ -1,0 +1,27 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets & OS files
+.env
+.env.local
+.DS_Store
+
+# Databases, training datasets & legacy intermediate checkpoints
+api-gateway/data/*.db
+api-gateway/data/*.db-*
+research_pipeline/aptos_data/
+research_pipeline/idrid_data/
+research_pipeline/messidor2_data/
+research_pipeline/eyepacs_data/
+research_pipeline/paper_outputs/*.pth
+ai-service/efficientnet_b0_optimized_final.pth
+ai-service/efficientnet_b0_phase2_clahe.pth
+*.log
