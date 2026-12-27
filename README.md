@@ -1,31 +1,35 @@
-# RetinaGuard AI — Diabetic Retinopathy Screening & Patient Tracking
+# RetinaGuard AI — 5-Cohort Diabetic Retinopathy Screening & Patient Tracking
 
-A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It detects all **5 Diabetic Retinopathy stages (0–4)** from retinal eye scans, estimates prediction certainty across **30 passes**, highlights affected areas using an **eye-only AI heatmap (ROI-Masked LayerCAM)**, and stores visit history separately for **Doctors** and **Patients**.
+A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It grades all **5 Diabetic Retinopathy stages (0–4)** from retinal fundus scans using a **5-Cohort Dual Ensemble**, estimates prediction doubt across **30 Monte Carlo / TTA passes**, visualizes affected retinal lesions via **ROI-Masked LayerCAM** and a **Ben Graham Lesion View**, and separates **Doctor** and **Patient** records.
 
 ---
 
 ## Key Features
-- **5-Stage DR Classification (`0–4`)**: Trained and benchmarked across **4 international datasets** (**APTOS 2019**, **IDRiD**, **Messidor-2**, and **EyePACS Balanced**) using **EfficientNetV2-S (`288×288`)** with CLAHE lighting enhancement.
-- **30-Pass Confidence & Doubt Check (2-View MC-TTA)**: Flags borderline or uncertain scans automatically so a doctor can double-check them.
-- **Clean AI Heatmap (ROI-Masked LayerCAM)**: Focuses only inside the circular retinal field with an interactive opacity slider and side-by-side comparison (zero black-corner spillover).
-- **Photo Quality Gatekeeper**: Automatically rejects blank, blurry, or non-eye images (`HTTP 422`) before grading.
+- **5-Stage DR Classification (`0–4`)**: Trained and evaluated across **5 global cohorts** (**APTOS 2019**, **DDR**, **Messidor-2**, **EyePACS Balanced**, and **IDRiD** — **21,984** graded scans total) by combining:
+  - **EfficientNetV2-S (`288×288`)** with **LAB-CLAHE** illumination normalization (`55%` weight)
+  - **DenseNet-121 (`288×288`)** with **Ben Graham** local contrast preprocessing (`45%` weight)
+  - **Hybrid Cumulative Safety Decoding** to prevent adjacent borderline DR probability splitting
+- **30-Pass Confidence & Doubt Check (`MC-TTA`)**: Runs **30 Monte Carlo Dropout + Test-Time Augmentation passes** per scan (`±%` std and predictive entropy) to flag doubtful or borderline cases for manual doctor verification.
+- **Dual Explainable AI Views (`ROI-Masked LayerCAM` + `Ben Graham Lesion View`)**: Masks attention strictly inside the circular retinal field (zero black-border spillover) and provides an interactive **Lesion View** contrast toggle, opacity slider, and side-by-side comparison.
+- **Photo Quality Gatekeeper**: Automatically rejects blank, blurry, or non-eye uploads (`HTTP 422`) before AI grading.
 - **Role-Based Doctor & Patient Portals**:
-  - **Doctor Dashboard**: Clinic overview stats, Single Eye & Both Eyes (`R + L`) screening, sample test scans, patient registration, before-vs-now visit comparison chart, doctor remarks, follow-up dates, and printable PDF reports.
-  - **Patient Portal**: Private read-only login (`Patient ID + PIN`) where patients see only their own reports, timeline chart, and doctor advice.
+  - **Doctor Dashboard**: Clinic overview stats, Single Eye & Both Eyes (`R + L`) screening, 4 sample test scans (`Stage 0`, `Stage 2`, `Stage 3`, `Stage 4`), patient registration, before-vs-now visit timeline chart, doctor review notes, follow-up scheduling, and printable PDF reports.
+  - **Patient Portal**: Private read-only login (`Patient ID + PIN`) showing only that patient's saved reports, stage timeline, and doctor advice.
 
 ---
 
-## 4-Dataset Benchmark Summary (`EffNetV2S_4Cohort_Ordinal288`)
+## 5-Cohort Benchmark Summary (`5-Cohort Dual Ensemble — Hybrid Guard`)
 
-| Test Dataset | Overall Accuracy (`100%`) | QWK | Macro ROC-AUC | High-Certainty Cases (`@50% Coverage`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **APTOS 2019 (`n=550`)** | **83.45%** | 0.8982 | 0.9406 | **97.82%** *(0.9836 QWK)* |
-| **Messidor-2 (`n=262`)** | **76.72%** | 0.8182 | 0.9070 | **87.02%** *(0.9113 QWK)* |
-| **IDRiD (`n=103`)** | **63.11%** | 0.7905 | 0.8782 | **82.35%** *(0.9101 QWK)* |
-| **EyePACS Balanced (`n=354`)** | **55.08%** | 0.7748 | 0.8592 | **67.23%** *(0.8721 QWK)* |
-| **All-4 Combined (`n=1,269`)** | **72.58%** | 0.8588 | 0.9241 | **89.43%** *(0.9522 QWK)* |
+| Test Dataset | Overall Accuracy (`100%`) | QWK | Macro-F1 | Referable DR AUC (`S2+`) | High-Certainty Cases (`@50% Coverage`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **APTOS 2019 (`n=550`)** | **83.09%** | 0.9009 | 0.6761 | **0.9873** | **97.09%** *(0.9815 QWK)* |
+| **DDR (`n=3,759`)** | **76.91%** | 0.8283 | 0.5951 | **0.9429** | **92.02%** *(0.9285 QWK)* |
+| **Messidor-2 (`n=262`)** | **70.99%** | 0.7936 | 0.6458 | **0.9545** | **89.31%** *(0.9216 QWK)* |
+| **EyePACS Balanced (`n=354`)** | **58.19%** | 0.7949 | 0.5656 | **0.9616** | **69.49%** *(0.8886 QWK)* |
+| **IDRiD (`n=103`)** | **57.28%** | 0.7178 | 0.5281 | **0.9227** | **78.43%** *(0.8934 QWK)* |
+| **All-5 Combined (`n=5,028`)** | **75.56%** | **0.8386** | **0.6443** | **0.9469** | **91.53%** *(0.9349 QWK)* |
 
-Pre-generated training/ablation scripts and research paper charts (`fig1`–`fig7`) are inside [`research_pipeline/`](research_pipeline/). The ready-to-run model checkpoint (`ai-service/efficientnet_v2_s_4cohort_288.pth`) is already included—no retraining needed!
+Pre-generated training scripts, evaluation summaries (`paper_v5_metrics.json`, `eval_results.json`), and publication figures (`fig_v5_*`) are inside [`research_pipeline/`](research_pipeline/). The ready-to-run dual model checkpoints (`ai-service/v2s_5cohort_clahe_best.pth` and `ai-service/densenet121_5cohort_bengraham_best.pth`) are already included—no retraining needed!
 
 ---
 
@@ -33,10 +37,10 @@ Pre-generated training/ablation scripts and research paper charts (`fig1`–`fig
 
 ```text
 retinaguard-diabetic-retinopathy/
-├── ai-service/          # Python FastAPI + PyTorch inference & LayerCAM (Port 8000)
+├── ai-service/          # Python FastAPI + PyTorch 5-Cohort Dual Ensemble & LayerCAM (Port 8000)
 ├── api-gateway/         # Node.js Express + SQLite database & RBAC auth (Port 3000)
 ├── frontend/            # Next.js 16 React web app (Port 3001)
-└── research_pipeline/   # Multi-cohort training scripts, JSON summaries & paper figures
+└── research_pipeline/   # 5-cohort training/evaluation scripts, JSON metrics & paper figures
 ```
 
 ---
@@ -141,8 +145,8 @@ Open **http://localhost:3001** in Chrome / Edge / Safari.
 ### Quick 1-Minute Demo Walkthrough
 1. Log in as **Doctor** (`doctor123`).
 2. Click **`Scan & Check`** (or **`+ Check New Eye Scan`** on Home).
-3. Use **`Load Sample Scan...`** (`Stage 0`, `Stage 2`, or `Stage 4`) or upload any eye scan image and click **`Check Eye Scan`**.
-4. View the predicted DR stage, **Model Confidence**, **Prediction Doubt (`±%`)**, **5-Stage Scale**, and **AI Heatmap View** (adjust opacity slider or switch to Side-by-Side).
+3. Use **`Load Sample Scan...`** (`Stage 0`, `Stage 2`, `Stage 3`, or `Stage 4`) or upload any eye scan image and click **`Check Eye Scan`**.
+4. View the predicted DR stage, **Model Confidence**, **Prediction Doubt (`±%`)**, **5-Stage Scale**, and **AI Heatmap View** (toggle **Lesion View**, adjust opacity slider, or switch to Side-by-Side).
 5. Open **`Patients`** tab to see timeline progression charts, add doctor review notes + next checkup date, and click **`Logout`** to verify private **`Patient Login`** (`PT-2026-001` / `1234`).
 
 ---

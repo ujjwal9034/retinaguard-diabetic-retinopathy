@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "RetinaGuard AI — Diabetic Retinopathy Screening & Triage",
   description:
-    "Clinical decision-support system for Diabetic Retinopathy grading using 4-Cohort EfficientNetV2-S, Monte Carlo Dropout uncertainty, and ROI-masked LayerCAM explainability.",
+    "Clinical decision-support system for Diabetic Retinopathy grading using a 5-Cohort Dual Ensemble (EfficientNetV2-S & DenseNet-121), Monte Carlo Dropout uncertainty, and ROI-masked LayerCAM explainability.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

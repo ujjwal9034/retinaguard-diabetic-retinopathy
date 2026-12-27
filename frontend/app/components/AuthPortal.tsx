@@ -86,7 +86,7 @@ export default function AuthPortal({ apiBase, onLogin }: AuthPortalProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             {[
-              { title: "5-Stage Detection", desc: "Trained on 4 eye datasets" },
+              { title: "5-Stage Detection", desc: "Trained on 5 global datasets" },
               { title: "AI Focus Heatmap", desc: "Highlights affected eye areas" },
               { title: "Private Records", desc: "Separate Doctor & Patient views" },
             ].map((feat) => (

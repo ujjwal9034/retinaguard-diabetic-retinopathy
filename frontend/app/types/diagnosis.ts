@@ -40,6 +40,7 @@ export interface DiagnosisResult {
   triage?: TriageInfo;
   image_quality?: ImageQualityInfo;
   original_resized_base64?: string;
+  bengraham_base64?: string;
   heatmap_base64: string;
   telemetry?: InferenceTelemetry;
   saved_screening_id?: number | null;

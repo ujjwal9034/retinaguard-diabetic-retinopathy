@@ -49,6 +49,13 @@ const REFERENCE_PRESETS = [
     mimeType: "image/png",
   },
   {
+    id: "stage3",
+    label: "Stage 3 — Severe DR",
+    url: "/samples/sample_stage3_severe.jpg",
+    fileName: "sample_stage3_severe.jpg",
+    mimeType: "image/jpeg",
+  },
+  {
     id: "stage4",
     label: "Stage 4 — Proliferative DR",
     url: "/samples/sample_stage4_proliferative.png",
@@ -1296,23 +1303,23 @@ export default function Home() {
                 How RetinaGuard AI Works &amp; Accuracy Summary
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Built using 4 international eye scan datasets with quality checks, doubt estimation, and visual heatmaps.
+                Trained across 5 international eye scan datasets (21,984 images) with quality checks, 30-pass doubt estimation, Ben Graham lesion normalization, and visual LayerCAM heatmaps.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
                 {
-                  step: "Step 1 • Photo Check",
-                  desc: "Automatically rejects blurry, completely dark, or non-eye photos and enhances blood vessel visibility using CLAHE lighting correction.",
+                  step: "Step 1 • Quality & Dual View",
+                  desc: "Rejects blurry, dark, or non-eye photos (HTTP 422), then creates both a color CLAHE view and a camera-normalized Ben Graham lesion view.",
                 },
                 {
-                  step: "Step 2 • 30-Pass AI Grading",
-                  desc: "Runs the eye image 30 times through EfficientNetV2-S (288×288) to measure both the DR stage (0–4) and AI certainty.",
+                  step: "Step 2 • 30-Pass Dual Ensemble",
+                  desc: "Runs 30 two-view passes through EfficientNetV2-S and DenseNet-121 (288×288) to predict Stage 0–4 with calibrated certainty (0.0193 ECE).",
                 },
                 {
                   step: "Step 3 • Heatmap & Patient Log",
-                  desc: "Draws an eye-only LayerCAM heatmap over problem areas and saves the visit cleanly under the patient's ID.",
+                  desc: "Draws a stable eye-only LayerCAM heatmap over affected areas and saves bilateral/single visits privately in SQLite.",
                 },
               ].map((s) => (
                 <div
@@ -1328,15 +1335,16 @@ export default function Home() {
 
           <section className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
             <h3 className="text-base font-semibold text-slate-100">
-              Tested Accuracy Across 4 Global Eye Datasets
+              Tested Accuracy Across All 5 Global Eye Datasets (5,028 Held-Out Scans)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {[
-                { name: "APTOS 2019", acc: "83.45%", high: "97.82%", extra: "550 test scans • 0.94 AUC" },
-                { name: "Messidor-2", acc: "76.72%", high: "87.02%", extra: "262 test scans • 0.91 AUC" },
-                { name: "IDRiD (India)", acc: "63.11%", high: "82.35%", extra: "103 test scans • 0.88 AUC" },
-                { name: "EyePACS (US)", acc: "55.08%", high: "67.23%", extra: "354 balanced • 0.86 AUC" },
-                { name: "All 4 Combined", acc: "72.58%", high: "89.43%", extra: "1,269 scans • 0.92 AUC" },
+                { name: "APTOS 2019 (India)", acc: "83.09%", high: "97.09%", extra: "550 test scans • 0.90 QWK" },
+                { name: "DDR (China)", acc: "76.91%", high: "92.02%", extra: "3,759 test scans • 0.83 QWK" },
+                { name: "Messidor-2 (France)", acc: "70.99%", high: "89.31%", extra: "262 test scans • 0.95 Ref-AUC" },
+                { name: "EyePACS (USA)", acc: "58.19%", high: "69.49%", extra: "354 balanced • 0.96 Ref-AUC" },
+                { name: "IDRiD (India)", acc: "57.28%", high: "78.43%", extra: "103 test scans • 0.92 Ref-AUC" },
+                { name: "All 5 Combined", acc: "75.56%", high: "91.53%", extra: "5,028 scans • 0.95 Ref-AUC" },
               ].map((d) => (
                 <div
                   key={d.name}

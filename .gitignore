@@ -21,7 +21,13 @@ research_pipeline/aptos_data/
 research_pipeline/idrid_data/
 research_pipeline/messidor2_data/
 research_pipeline/eyepacs_data/
+research_pipeline/ddr_data/
+research_pipeline/v5_experiment/cache_crop320/
+research_pipeline/v5_experiment/checkpoints/
+research_pipeline/v5_experiment/*.npz
 research_pipeline/paper_outputs/*.pth
 ai-service/efficientnet_b0_optimized_final.pth
 ai-service/efficientnet_b0_phase2_clahe.pth
+ai-service/efficientnet_v2_s_4cohort_288.pth
+*.phase2_backup
 *.log

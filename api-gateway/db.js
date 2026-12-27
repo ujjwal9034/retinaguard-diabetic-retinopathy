@@ -267,8 +267,22 @@ function updateScreeningReview(id, { review_status, doctor_note, follow_up_date 
 function getClinicStats() {
   const totalPatients = db.prepare('SELECT COUNT(*) AS c FROM patients').get().c;
   const totalScreenings = db.prepare('SELECT COUNT(*) AS c FROM screenings').get().c;
-  const referableAlerts = db.prepare('SELECT COUNT(*) AS c FROM screenings WHERE severity_level >= 2').get().c;
-  const pendingReviews = db.prepare("SELECT COUNT(*) AS c FROM screenings WHERE review_status = 'Pending Review'").get().c;
+  const referableAlerts = db.prepare(`
+    SELECT COUNT(*) AS c FROM patients p
+    WHERE (
+      SELECT s.severity_level FROM screenings s
+      WHERE s.patient_id = p.id
+      ORDER BY s.id DESC LIMIT 1
+    ) >= 2
+  `).get().c;
+  const pendingReviews = db.prepare(`
+    SELECT COUNT(*) AS c FROM patients p
+    WHERE (
+      SELECT s.review_status FROM screenings s
+      WHERE s.patient_id = p.id
+      ORDER BY s.id DESC LIMIT 1
+    ) = 'Pending Review'
+  `).get().c;
   return {
     total_patients: totalPatients,
     total_screenings: totalScreenings,

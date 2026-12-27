@@ -1,9 +1,11 @@
 import io
 import time
 import base64
+from pathlib import Path
 import cv2
 import torch
 import numpy as np
+import torch.nn as nn
 import torch.nn.functional as F
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from PIL import Image
@@ -12,16 +14,31 @@ from pytorch_grad_cam import LayerCAM
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
 # 1. Initialize FastAPI
-app = FastAPI(title="Diabetic Retinopathy Inference Microservice")
+app = FastAPI(title="Diabetic Retinopathy Inference Microservice (V5 5-Cohort Ensemble)")
 device = torch.device(
     "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
 )
 classes = ['No DR', 'Mild', 'Moderate', 'Severe', 'Proliferative DR']
 MC_PASSES = 30
 INPUT_SIZE = 288
-WEIGHTS_FILE = "efficientnet_v2_s_4cohort_288.pth"
+W_V2S = 0.55
+W_DN = 0.45
 
-# 2. Define Preprocessing & Transforms (matched with Phase 2 CLAHE training)
+BASE_DIR = Path(__file__).resolve().parent
+V5_CKPT_DIR = BASE_DIR.parent / "research_pipeline" / "v5_experiment" / "checkpoints"
+V2S_WEIGHTS = (
+    V5_CKPT_DIR / "v2s_5cohort_clahe_best.pth"
+    if (V5_CKPT_DIR / "v2s_5cohort_clahe_best.pth").exists()
+    else BASE_DIR / "v2s_5cohort_clahe_best.pth"
+)
+DN_WEIGHTS = (
+    V5_CKPT_DIR / "densenet121_5cohort_bengraham_best.pth"
+    if (V5_CKPT_DIR / "densenet121_5cohort_bengraham_best.pth").exists()
+    else BASE_DIR / "densenet121_5cohort_bengraham_best.pth"
+)
+
+
+# 2. Preprocessing (Single-resize Circular Crop + LAB-CLAHE & Ben Graham Normalization)
 def get_crop_box(img_rgb: np.ndarray, tol: int = 10) -> tuple[int, int, int, int]:
     h, w = img_rgb.shape[:2]
     gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
@@ -35,49 +52,74 @@ def get_crop_box(img_rgb: np.ndarray, tol: int = 10) -> tuple[int, int, int, int
     return int(r0), int(r1) + 1, int(c0), int(c1) + 1
 
 
-def crop_black_borders(img_rgb: np.ndarray, tol: int = 10) -> np.ndarray:
-    r0, r1, c0, c1 = get_crop_box(img_rgb, tol=tol)
-    return img_rgb[r0:r1, c0:c1]
-
-
-def apply_clahe_fundus(img_rgb: np.ndarray, size: int = INPUT_SIZE) -> np.ndarray:
-    cropped = crop_black_borders(img_rgb)
-    resized = cv2.resize(cropped, (size, size), interpolation=cv2.INTER_AREA)
-    lab = cv2.cvtColor(resized, cv2.COLOR_RGB2LAB)
+def apply_clahe_from_cropped(cropped_resized: np.ndarray) -> np.ndarray:
+    lab = cv2.cvtColor(cropped_resized, cv2.COLOR_RGB2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    cl = clahe.apply(l_ch)
-    merged = cv2.merge((cl, a_ch, b_ch))
-    return cv2.cvtColor(merged, cv2.COLOR_LAB2RGB)
+    cl = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l_ch)
+    return cv2.cvtColor(cv2.merge((cl, a_ch, b_ch)), cv2.COLOR_LAB2RGB)
+
+
+def apply_bengraham_from_cropped(cropped_resized: np.ndarray, size: int = INPUT_SIZE) -> np.ndarray:
+    sigma = max(5.0, size / 28.0)
+    blur = cv2.GaussianBlur(cropped_resized, (0, 0), sigmaX=sigma)
+    bg = np.clip(4.0 * cropped_resized.astype(np.float32) - 4.0 * blur.astype(np.float32) + 128.0, 0, 255).astype(np.uint8)
+    gray = cv2.cvtColor(cropped_resized, cv2.COLOR_RGB2GRAY)
+    mask = (gray > 12).astype(np.uint8)
+    k = max(5, int(size * 0.03) | 1)
+    mask = cv2.erode(mask, np.ones((k, k), np.uint8))
+    if mask.sum() > 200:
+        bg[mask == 0] = 128
+    return bg
 
 
 inference_transform = transforms.Compose([
-    transforms.Resize((INPUT_SIZE, INPUT_SIZE)),
     transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
-# 3. Load the Model
-print("Loading model weights...")
-model = models.efficientnet_v2_s(weights=None)
-model.classifier = torch.nn.Sequential(
-    torch.nn.Dropout(p=0.3, inplace=True),
-    torch.nn.Linear(model.classifier[1].in_features, 5),
+# 3. Load Dual 5-Cohort Models (EfficientNetV2-S CLAHE + DenseNet-121 BenGraham)
+print("Loading 5-cohort dual ensemble weights...")
+v2s_model = models.efficientnet_v2_s(weights=None)
+v2s_model.classifier = nn.Sequential(
+    nn.Dropout(p=0.3, inplace=True),
+    nn.Linear(v2s_model.classifier[1].in_features, 5),
 )
-model.load_state_dict(torch.load(WEIGHTS_FILE, map_location=device))
-model.to(device)
-model.eval()
+v2s_model.load_state_dict(torch.load(V2S_WEIGHTS, map_location=device))
+v2s_model.to(device).eval()
 
-TOTAL_PARAMS = sum(p.numel() for p in model.parameters())
+dn_model = models.densenet121(weights=None)
+dn_model.classifier = nn.Sequential(
+    nn.Dropout(p=0.3),
+    nn.Linear(dn_model.classifier.in_features, 5),
+)
+dn_model.load_state_dict(torch.load(DN_WEIGHTS, map_location=device))
+dn_model.to(device).eval()
 
-# Initialize Multi-Scale LayerCAM (28x28 + 14x14 + 7x7 clinical lesion fusion)
-target_layers = [model.features[-4], model.features[-3], model.features[-2], model.features[-1]]
-cam = LayerCAM(model=model, target_layers=target_layers)
+TOTAL_PARAMS = sum(p.numel() for p in v2s_model.parameters()) + sum(p.numel() for p in dn_model.parameters())
 
-def enable_dropout(m):
+# Multi-Scale LayerCAM attached to EfficientNetV2-S feature pyramid
+target_layers = [v2s_model.features[-4], v2s_model.features[-3], v2s_model.features[-2], v2s_model.features[-1]]
+cam = LayerCAM(model=v2s_model, target_layers=target_layers)
+
+
+def enable_dropout(m: nn.Module):
     for layer in m.modules():
-        if layer.__class__.__name__.startswith('Dropout'):
+        if layer.__class__.__name__.startswith("Dropout"):
             layer.train()
+
+
+def decode_hybrid_ordinal(mean_probs: np.ndarray) -> int:
+    """Val-calibrated hybrid cumulative safety decoder to prevent multi-grade DR vote splitting."""
+    pred = int(np.argmax(mean_probs))
+    if pred == 0 and float(mean_probs[1:].sum()) >= 0.50:
+        pred = 1
+    if pred < 2 and float(mean_probs[2:].sum()) >= 0.45:
+        pred = 2
+    if pred < 3 and float(mean_probs[3:].sum()) >= 0.55:
+        pred = 3
+    if pred < 4 and float(mean_probs[4]) >= 0.40:
+        pred = 4
+    return pred
 
 
 def assess_fundus_quality(img_pil: Image.Image) -> dict:
@@ -122,7 +164,6 @@ def assess_fundus_quality(img_pil: Image.Image) -> dict:
     ])
     corner_luma = float(np.mean(corner_pixels))
 
-    # Reject clearly non-retinal images (blue/cool scenes, bright documents, screenshots)
     if fg_mean_b > fg_mean_r + 5.0 or fg_mean_g > fg_mean_r + 12.0:
         raise HTTPException(
             status_code=422,
@@ -197,13 +238,13 @@ def build_triage_recommendation(severity_level: int, uncertainty: float, entropy
 async def health():
     return {
         "status": "ok",
-        "model_name": "EfficientNetV2-S (4-Cohort APTOS+IDRiD+Messidor2+EyePACS Ordinal-CLAHE)",
-        "weights_file": WEIGHTS_FILE,
+        "model_name": "5-Cohort Dual Ensemble (EffNetV2-S CLAHE + DenseNet-121 BenGraham)",
+        "weights_file": f"{V2S_WEIGHTS.name} + {DN_WEIGHTS.name}",
         "total_parameters": TOTAL_PARAMS,
         "classes": classes,
         "mc_passes": MC_PASSES,
         "input_resolution": f"{INPUT_SIZE}x{INPUT_SIZE}",
-        "gradcam_target_layer": "model.features[-4..-1] LayerCAM (ROI-Masked)",
+        "gradcam_target_layer": "EffNetV2-S features[-4..-1] LayerCAM (ROI-Masked)",
         "device": str(device),
     }
 
@@ -212,27 +253,27 @@ async def health():
 async def predict(image: UploadFile = File(...)):
     start_time = time.perf_counter()
 
-    # Read incoming multipart/form-data image buffer
     image_bytes = await image.read()
     try:
         img_pil = Image.open(io.BytesIO(image_bytes)).convert('RGB')
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
 
-    # Quality & Non-Retinal Gatekeeper
     image_quality = assess_fundus_quality(img_pil)
 
-    # Preprocess (Circular crop + LAB CLAHE matched with Phase 2 training)
     raw_rgb = np.array(img_pil, dtype=np.uint8)
     orig_h, orig_w = raw_rgb.shape[:2]
     r0, r1, c0, c1 = get_crop_box(raw_rgb)
-    cropped_rgb = cv2.resize(raw_rgb[r0:r1, c0:c1], (INPUT_SIZE, INPUT_SIZE), interpolation=cv2.INTER_AREA)
-    clahe_rgb = apply_clahe_fundus(cropped_rgb, size=INPUT_SIZE)
-    clahe_pil = Image.fromarray(clahe_rgb)
-    input_tensor = inference_transform(clahe_pil).unsqueeze(0).to(device)
-    input_flip = torch.flip(input_tensor, dims=[3])
+    cropped_resized = cv2.resize(raw_rgb[r0:r1, c0:c1], (INPUT_SIZE, INPUT_SIZE), interpolation=cv2.INTER_AREA)
 
-    # Preserve exact original aspect ratio at sharp display resolution (up to 640px)
+    clahe_rgb = apply_clahe_from_cropped(cropped_resized)
+    bengraham_rgb = apply_bengraham_from_cropped(cropped_resized, size=INPUT_SIZE)
+
+    c_tensor = inference_transform(Image.fromarray(clahe_rgb)).unsqueeze(0).to(device)
+    b_tensor = inference_transform(Image.fromarray(bengraham_rgb)).unsqueeze(0).to(device)
+    c_flip = torch.flip(c_tensor, dims=[3])
+    b_flip = torch.flip(b_tensor, dims=[3])
+
     max_side = max(orig_w, orig_h)
     scale = min(1.0, 640.0 / float(max_side)) if max_side > 0 else 1.0
     disp_w = max(INPUT_SIZE, int(round(orig_w * scale)))
@@ -240,23 +281,27 @@ async def predict(image: UploadFile = File(...)):
     disp_rgb_u8 = np.array(img_pil.resize((disp_w, disp_h), Image.Resampling.LANCZOS), dtype=np.uint8)
     resized_pil = Image.fromarray(disp_rgb_u8)
 
-    # --- 1. 2-View MC-TTA Dropout Inference ---
-    model.eval()
-    enable_dropout(model)
+    # --- 1. Dual-Backbone 2-View MC-TTA Ensemble Inference ---
+    v2s_model.eval()
+    dn_model.eval()
+    enable_dropout(v2s_model)
+    enable_dropout(dn_model)
 
     predictions = []
     with torch.no_grad():
         for p_idx in range(MC_PASSES):
-            view = input_flip if p_idx % 2 == 1 else input_tensor
-            outputs = model(view)
-            probs = F.softmax(outputs, dim=1)
-            predictions.append(probs.cpu().numpy())
+            cv_in = c_flip if p_idx % 2 == 1 else c_tensor
+            bv_in = b_flip if p_idx % 2 == 1 else b_tensor
+            p_v2s = F.softmax(v2s_model(cv_in), dim=1)
+            p_dn = F.softmax(dn_model(bv_in), dim=1)
+            p_blend = W_V2S * p_v2s + W_DN * p_dn
+            predictions.append(p_blend.cpu().numpy())
 
     predictions_matrix = np.vstack(predictions)
     mean_probs = np.mean(predictions_matrix, axis=0)
     std_probs = np.std(predictions_matrix, axis=0)
 
-    predictions_class_idx = int(np.argmax(mean_probs))
+    predictions_class_idx = decode_hybrid_ordinal(mean_probs)
     confidence = float(mean_probs[predictions_class_idx] * 100)
     uncertainty = float(std_probs[predictions_class_idx] * 100)
     predictive_entropy = float(-np.sum(mean_probs * np.log(mean_probs + 1e-12)))
@@ -271,16 +316,16 @@ async def predict(image: UploadFile = File(...)):
         for idx, cls in enumerate(classes)
     ]
 
-    # --- 2. Multi-Layer LayerCAM Generation (Strict Retinal ROI Masking, zero black-border bleed) ---
+    # --- 2. Multi-Layer LayerCAM Generation (Strict Retinal ROI Masking) ---
+    v2s_model.eval()
     targets = [ClassifierOutputTarget(predictions_class_idx)]
-    grayscale_cam = cam(input_tensor=input_tensor, targets=targets)[0, :]
+    grayscale_cam = cam(input_tensor=c_tensor, targets=targets)[0, :]
 
     dr0 = int(round(r0 * disp_h / orig_h))
     dr1 = max(dr0 + 1, min(disp_h, int(round(r1 * disp_h / orig_h))))
     dc0 = int(round(c0 * disp_w / orig_w))
     dc1 = max(dc0 + 1, min(disp_w, int(round(c1 * disp_w / orig_w))))
 
-    # Build strict circular fundus tissue ROI mask (exclude black corners & rim artifact)
     gray_disp = cv2.cvtColor(disp_rgb_u8, cv2.COLOR_RGB2GRAY)
     roi = (gray_disp > 14).astype(np.uint8)
     k = max(5, int(min(disp_w, disp_h) * 0.03) | 1)
@@ -312,21 +357,26 @@ async def predict(image: UploadFile = File(...)):
         255,
     ).astype(np.uint8)
 
-    # Convert crisp overlay back to PIL Image, then to high-quality Base64 JPEG
     cam_img_pil = Image.fromarray(visualization)
     buffered = io.BytesIO()
     cam_img_pil.save(buffered, format="JPEG", quality=92)
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
 
-    # Pixel-aligned sharp original preview for interactive overlay slider
     orig_buffered = io.BytesIO()
     resized_pil.save(orig_buffered, format="JPEG", quality=92)
     orig_str = base64.b64encode(orig_buffered.getvalue()).decode("utf-8")
 
+    # Pixel-aligned Ben Graham lesion contrast preview inside retinal disc
+    bg_blur = cv2.GaussianBlur(disp_rgb_u8, (0, 0), sigmaX=max(5.0, disp_w / 28.0))
+    bg_disp = np.clip(4.0 * disp_rgb_u8.astype(np.float32) - 4.0 * bg_blur.astype(np.float32) + 128.0, 0, 255).astype(np.uint8)
+    bg_disp[roi_eroded == 0] = 0
+    bg_buffered = io.BytesIO()
+    Image.fromarray(bg_disp).save(bg_buffered, format="JPEG", quality=92)
+    bg_str = base64.b64encode(bg_buffered.getvalue()).decode("utf-8")
+
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
     triage = build_triage_recommendation(predictions_class_idx, uncertainty, predictive_entropy)
 
-    # --- 3. Return JSON to the Express Gateway ---
     return {
         "predictions": classes[predictions_class_idx],
         "severity_level": predictions_class_idx,
@@ -337,12 +387,13 @@ async def predict(image: UploadFile = File(...)):
         "triage": triage,
         "image_quality": image_quality,
         "original_resized_base64": f"data:image/jpeg;base64,{orig_str}",
+        "bengraham_base64": f"data:image/jpeg;base64,{bg_str}",
         "heatmap_base64": f"data:image/jpeg;base64,{img_str}",
         "telemetry": {
-            "model_name": "EfficientNetV2-S (4-Cohort APTOS+IDRiD+Messidor2+EyePACS Ordinal-CLAHE)",
+            "model_name": "5-Cohort Dual Ensemble (EffNetV2-S CLAHE + DenseNet-121 BenGraham)",
             "mc_passes": MC_PASSES,
             "input_resolution": f"{INPUT_SIZE}x{INPUT_SIZE}",
-            "gradcam_target_layer": "features[-4..-1] LayerCAM (ROI-Masked)",
+            "gradcam_target_layer": "EffNetV2-S features[-4..-1] LayerCAM (ROI-Masked)",
             "device": str(device),
             "inference_ms": elapsed_ms,
         },

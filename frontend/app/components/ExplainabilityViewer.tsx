@@ -6,16 +6,18 @@ interface ExplainabilityViewerProps {
   eyeLabel: string;
   previewUrl: string | null;
   alignedOriginalBase64?: string;
+  bengrahamBase64?: string;
   heatmapBase64?: string;
   loading: boolean;
 }
 
-type ViewMode = "overlay" | "side-by-side" | "original" | "heatmap";
+type ViewMode = "overlay" | "side-by-side" | "bengraham" | "original" | "heatmap";
 
 export default function ExplainabilityViewer({
   eyeLabel,
   previewUrl,
   alignedOriginalBase64,
+  bengrahamBase64,
   heatmapBase64,
   loading,
 }: ExplainabilityViewerProps) {
@@ -46,6 +48,7 @@ export default function ExplainabilityViewer({
             [
               { id: "overlay", label: "Interactive Overlay" },
               { id: "side-by-side", label: "Side-by-Side" },
+              ...(bengrahamBase64 ? [{ id: "bengraham", label: "Lesion View" }] : []),
               { id: "original", label: "Original" },
               { id: "heatmap", label: "Heatmap" },
             ] as const
@@ -53,7 +56,7 @@ export default function ExplainabilityViewer({
             <button
               key={mode.id}
               type="button"
-              onClick={() => setViewMode(mode.id)}
+              onClick={() => setViewMode(mode.id as ViewMode)}
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
                 viewMode === mode.id
                   ? "bg-indigo-600 text-white"
@@ -105,6 +108,29 @@ export default function ExplainabilityViewer({
               <span>50% Blend</span>
               <span>100% (Full Heatmap)</span>
             </div>
+          </div>
+        </div>
+      ) : viewMode === "bengraham" && bengrahamBase64 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-400">Original Eye Scan</p>
+            {baseOriginalSrc && (
+              <img
+                src={baseOriginalSrc}
+                alt={`${eyeLabel} original eye scan`}
+                className="w-full h-72 object-contain rounded-lg bg-black"
+              />
+            )}
+          </div>
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-400">
+              Ben Graham Lesion View (Lighting Normalized)
+            </p>
+            <img
+              src={bengrahamBase64}
+              alt={`${eyeLabel} Ben Graham lesion contrast scan`}
+              className="w-full h-72 object-contain rounded-lg bg-black"
+            />
           </div>
         </div>
       ) : viewMode === "side-by-side" || !heatmapBase64 ? (

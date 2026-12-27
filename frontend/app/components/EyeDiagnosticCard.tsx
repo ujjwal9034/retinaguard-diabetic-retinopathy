@@ -292,8 +292,9 @@ export default function EyeDiagnosticCard({
                 ±{result.clinical_uncertainty}%
               </p>
               <p className="text-[11px] text-slate-400">
-                {result.clinical_uncertainty >= 5.0
-                  ? "Higher variation — doctor should double check"
+                {result.clinical_uncertainty >= 5.0 ||
+                (result.predictive_entropy ?? 0) >= 1.0
+                  ? "Mixed stage probabilities — doctor should double check"
                   : "Stable result across repeated checks"}
               </p>
             </div>
@@ -350,6 +351,7 @@ export default function EyeDiagnosticCard({
         eyeLabel={eyeLabel}
         previewUrl={scan.previewUrl}
         alignedOriginalBase64={result?.original_resized_base64}
+        bengrahamBase64={result?.bengraham_base64}
         heatmapBase64={result?.heatmap_base64}
         loading={scan.loading}
       />
