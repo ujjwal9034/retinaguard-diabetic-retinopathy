@@ -1,35 +1,36 @@
-# RetinaGuard AI — 5-Cohort Diabetic Retinopathy Screening & Patient Tracking
+# RetinaGuard AI — V6 5-Cohort Diabetic Retinopathy Screening & Patient Tracking
 
-A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It grades all **5 Diabetic Retinopathy stages (0–4)** from retinal fundus scans using a **5-Cohort Dual Ensemble**, estimates prediction doubt across **30 Monte Carlo / TTA passes**, visualizes affected retinal lesions via **ROI-Masked LayerCAM** and a **Ben Graham Lesion View**, and separates **Doctor** and **Patient** records.
+A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It grades all **5 Diabetic Retinopathy stages (0–4)** from retinal fundus scans using a **V6 Heterogeneous 3-Model Ensemble** trained on camera-unbiased, rim-cleaned scans across **5 international cohorts (`21,984` scans)**, runs **100% deterministic 4-view inference + seeded 30-pass doubt checks** (zero repeated-click class flipping), visualizes affected retinal lesions via **ROI-Masked LayerCAM** and a **Ben Graham Lesion View**, and separates **Doctor** and **Patient** records.
 
 ---
 
 ## Key Features
-- **5-Stage DR Classification (`0–4`)**: Trained and evaluated across **5 global cohorts** (**APTOS 2019**, **DDR**, **Messidor-2**, **EyePACS Balanced**, and **IDRiD** — **21,984** graded scans total) by combining:
-  - **EfficientNetV2-S (`288×288`)** with **LAB-CLAHE** illumination normalization (`55%` weight)
-  - **DenseNet-121 (`288×288`)** with **Ben Graham** local contrast preprocessing (`45%` weight)
-  - **Hybrid Cumulative Safety Decoding** to prevent adjacent borderline DR probability splitting
-- **30-Pass Confidence & Doubt Check (`MC-TTA`)**: Runs **30 Monte Carlo Dropout + Test-Time Augmentation passes** per scan (`±%` std and predictive entropy) to flag doubtful or borderline cases for manual doctor verification.
+- **5-Stage DR Classification (`0–4`)**: Trained and benchmarked across **5 global cohorts** (**APTOS 2019**, **DDR**, **Messidor-2**, **EyePACS Balanced**, and **IDRiD** — **21,984** graded scans, **4,400** unbiased held-out test scans) by combining three diverse architectures:
+  - **EfficientNetV2-S (`320×320`)** with **LAB-CLAHE** illumination normalization (`30%` weight)
+  - **ConvNeXt-Tiny (`288×288`)** pretrained on ImageNet-22k with **Ben Graham** local contrast (`35%` weight)
+  - **DenseNet-121 (`320×320`)** with **Ben Graham** local contrast (`35%` weight)
+  - Plus **Camera-Agnostic 2.5% Rim Masking**, **Power Temperature Calibration (`α = 1.2771`, `0.0109 ECE`)**, and **Hybrid Cumulative Safety Decoding**.
+- **100% Deterministic Grading + 30-Pass Doubt Check**: Uses deterministic 4-view `eval()` TTA for prediction consistency (same image always produces the exact same grade) paired with batched image-hash-seeded **30-pass MC-TTA** (`±%` std and predictive entropy) to flag borderline scans for doctor review.
 - **Dual Explainable AI Views (`ROI-Masked LayerCAM` + `Ben Graham Lesion View`)**: Masks attention strictly inside the circular retinal field (zero black-border spillover) and provides an interactive **Lesion View** contrast toggle, opacity slider, and side-by-side comparison.
-- **Photo Quality Gatekeeper**: Automatically rejects blank, blurry, or non-eye uploads (`HTTP 422`) before AI grading.
+- **Photo Quality Gatekeeper**: Automatically rejects blank, dark, blurry, or non-eye uploads (`HTTP 422`) before AI grading.
 - **Role-Based Doctor & Patient Portals**:
   - **Doctor Dashboard**: Clinic overview stats, Single Eye & Both Eyes (`R + L`) screening, 4 sample test scans (`Stage 0`, `Stage 2`, `Stage 3`, `Stage 4`), patient registration, before-vs-now visit timeline chart, doctor review notes, follow-up scheduling, and printable PDF reports.
   - **Patient Portal**: Private read-only login (`Patient ID + PIN`) showing only that patient's saved reports, stage timeline, and doctor advice.
 
 ---
 
-## 5-Cohort Benchmark Summary (`5-Cohort Dual Ensemble — Hybrid Guard`)
+## V6 5-Cohort Benchmark Summary (`Heterogeneous 3-Model Ensemble — Hybrid Guard`)
 
 | Test Dataset | Overall Accuracy (`100%`) | QWK | Macro-F1 | Referable DR AUC (`S2+`) | High-Certainty Cases (`@50% Coverage`) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **APTOS 2019 (`n=550`)** | **83.09%** | 0.9009 | 0.6761 | **0.9873** | **97.09%** *(0.9815 QWK)* |
-| **DDR (`n=3,759`)** | **76.91%** | 0.8283 | 0.5951 | **0.9429** | **92.02%** *(0.9285 QWK)* |
-| **Messidor-2 (`n=262`)** | **70.99%** | 0.7936 | 0.6458 | **0.9545** | **89.31%** *(0.9216 QWK)* |
-| **EyePACS Balanced (`n=354`)** | **58.19%** | 0.7949 | 0.5656 | **0.9616** | **69.49%** *(0.8886 QWK)* |
-| **IDRiD (`n=103`)** | **57.28%** | 0.7178 | 0.5281 | **0.9227** | **78.43%** *(0.8934 QWK)* |
-| **All-5 Combined (`n=5,028`)** | **75.56%** | **0.8386** | **0.6443** | **0.9469** | **91.53%** *(0.9349 QWK)* |
+| **APTOS 2019 (`n=550`)** | **83.09%** *(Argmax 83.45%)* | **0.9180** | 0.6858 | **0.9891** | **98.18%** *(0.9872 QWK)* |
+| **DDR (`n=3,131`)** | **85.44%** *(Argmax 85.72%)* | **0.8918** | 0.6671 | **0.9796** | **97.44%** *(0.9841 QWK)* |
+| **Messidor-2 (`n=262`)** | **79.77%** | 0.8327 | **0.7839** | **0.9576** | **88.55%** *(0.9079 QWK)* |
+| **EyePACS Balanced (`n=354`)** | **57.34%** *(Argmax 57.63%)* | 0.7737 | 0.5728 | **0.9583** | **70.06%** *(0.8636 QWK)* |
+| **IDRiD (`n=103`)** | **60.19%** *(Argmax 62.14%)* | 0.7390 | 0.5621 | **0.9407** | **82.35%** *(0.8989 QWK)* |
+| **All-5 Combined (`n=4,400`)** | **81.95%** *(Argmax 82.25%)* | **0.8838** | **0.7012** | **0.9786** | **96.41%** *(0.9788 QWK)* |
 
-Pre-generated training scripts, evaluation summaries (`paper_v5_metrics.json`, `eval_results.json`), and publication figures (`fig_v5_*`) are inside [`research_pipeline/`](research_pipeline/). The ready-to-run dual model checkpoints (`ai-service/v2s_5cohort_clahe_best.pth` and `ai-service/densenet121_5cohort_bengraham_best.pth`) are already included—no retraining needed!
+Pre-generated training/evaluation scripts (`v6_experiment/`), metrics (`eval_v6_results.json`), and publication figures (`fig_v6_*`) are inside [`research_pipeline/`](research_pipeline/). The ready-to-run V6 model checkpoints (`ai-service/v6_v2s_clahe_320_best.pth`, `ai-service/v6_convnext_bg_288_best.pth`, `ai-service/v6_densenet_bg_320_best.pth`) are already included—no retraining needed!
 
 ---
 
@@ -37,7 +38,7 @@ Pre-generated training scripts, evaluation summaries (`paper_v5_metrics.json`, `
 
 ```text
 retinaguard-diabetic-retinopathy/
-├── ai-service/          # Python FastAPI + PyTorch 5-Cohort Dual Ensemble & LayerCAM (Port 8000)
+├── ai-service/          # Python FastAPI + PyTorch V6 3-Model Ensemble & LayerCAM (Port 8000)
 ├── api-gateway/         # Node.js Express + SQLite database & RBAC auth (Port 3000)
 ├── frontend/            # Next.js 16 React web app (Port 3001)
 └── research_pipeline/   # 5-cohort training/evaluation scripts, JSON metrics & paper figures

@@ -34,6 +34,8 @@ export interface DiagnosisResult {
   predictions: string;
   severity_level: number;
   confidence_score: number;
+  cumulative_stage_confidence?: number;
+  escalated_from_split?: boolean;
   clinical_uncertainty: number;
   predictive_entropy?: number;
   class_probabilities?: ClassProbability[];

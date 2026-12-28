@@ -1310,16 +1310,16 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
                 {
-                  step: "Step 1 • Quality & Dual View",
-                  desc: "Rejects blurry, dark, or non-eye photos (HTTP 422), then creates both a color CLAHE view and a camera-normalized Ben Graham lesion view.",
+                  step: "Step 1 • Quality & Camera-Free Views",
+                  desc: "Rejects blurry, dark, or non-eye photos (HTTP 422), strips outer camera borders/notches, and builds both CLAHE color and Ben Graham lesion views.",
                 },
                 {
-                  step: "Step 2 • 30-Pass Dual Ensemble",
-                  desc: "Runs 30 two-view passes through EfficientNetV2-S and DenseNet-121 (288×288) to predict Stage 0–4 with calibrated certainty (0.0193 ECE).",
+                  step: "Step 2 • V6 3-Model Ensemble",
+                  desc: "Combines EfficientNetV2-S (320px CLAHE), ConvNeXt-Tiny (288px Ben Graham), and DenseNet-121 (320px Ben Graham) with calibrated certainty (0.0109 ECE).",
                 },
                 {
                   step: "Step 3 • Heatmap & Patient Log",
-                  desc: "Draws a stable eye-only LayerCAM heatmap over affected areas and saves bilateral/single visits privately in SQLite.",
+                  desc: "Draws a deterministic eye-only LayerCAM heatmap over affected areas and saves bilateral/single visits privately in SQLite.",
                 },
               ].map((s) => (
                 <div
@@ -1335,16 +1335,16 @@ export default function Home() {
 
           <section className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
             <h3 className="text-base font-semibold text-slate-100">
-              Tested Accuracy Across All 5 Global Eye Datasets (5,028 Held-Out Scans)
+              Tested Accuracy Across All 5 Global Eye Datasets (4,400 Held-Out Scans)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {[
-                { name: "APTOS 2019 (India)", acc: "83.09%", high: "97.09%", extra: "550 test scans • 0.90 QWK" },
-                { name: "DDR (China)", acc: "76.91%", high: "92.02%", extra: "3,759 test scans • 0.83 QWK" },
-                { name: "Messidor-2 (France)", acc: "70.99%", high: "89.31%", extra: "262 test scans • 0.95 Ref-AUC" },
-                { name: "EyePACS (USA)", acc: "58.19%", high: "69.49%", extra: "354 balanced • 0.96 Ref-AUC" },
-                { name: "IDRiD (India)", acc: "57.28%", high: "78.43%", extra: "103 test scans • 0.92 Ref-AUC" },
-                { name: "All 5 Combined", acc: "75.56%", high: "91.53%", extra: "5,028 scans • 0.95 Ref-AUC" },
+                { name: "APTOS 2019 (India)", acc: "83.09%", high: "98.18%", extra: "550 test scans • 0.92 QWK" },
+                { name: "DDR (China)", acc: "85.44%", high: "97.44%", extra: "3,131 test scans • 0.89 QWK" },
+                { name: "Messidor-2 (France)", acc: "79.77%", high: "88.55%", extra: "262 test scans • 0.96 Ref-AUC" },
+                { name: "EyePACS (USA)", acc: "57.34%", high: "70.06%", extra: "354 balanced • 0.96 Ref-AUC" },
+                { name: "IDRiD (India)", acc: "60.19%", high: "82.35%", extra: "103 test scans • 0.94 Ref-AUC" },
+                { name: "All 5 Combined", acc: "81.95%", high: "96.41%", extra: "4,400 scans • 0.98 Ref-AUC" },
               ].map((d) => (
                 <div
                   key={d.name}

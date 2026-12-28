@@ -1,0 +1,165 @@
+{
+  "all5_hybrid": {
+    "n": 4400,
+    "acc": 81.95,
+    "qwk": 0.8838,
+    "ref_auc": 0.9786,
+    "ref_sens": 91.65,
+    "ref_spec": 92.9,
+    "per_class_auc": {
+      "No DR": 0.9744,
+      "Mild": 0.8871,
+      "Moderate": 0.9462,
+      "Severe": 0.9624,
+      "PDR": 0.9834
+    },
+    "per_class_report": {
+      "No DR": {
+        "precision": 0.901685393258427,
+        "recall": 0.9197707736389685,
+        "f1-score": 0.9106382978723404,
+        "support": 2094.0
+      },
+      "Mild": {
+        "precision": 0.43416370106761565,
+        "recall": 0.3696969696969697,
+        "f1-score": 0.3993453355155483,
+        "support": 330.0
+      },
+      "Moderate": {
+        "precision": 0.8226037195994278,
+        "recall": 0.8070175438596491,
+        "f1-score": 0.8147360963513992,
+        "support": 1425.0
+      },
+      "Severe": {
+        "precision": 0.5422222222222223,
+        "recall": 0.6421052631578947,
+        "f1-score": 0.5879518072289157,
+        "support": 190.0
+      },
+      "PDR": {
+        "precision": 0.7944444444444444,
+        "recall": 0.7922437673130194,
+        "f1-score": 0.7933425797503467,
+        "support": 361.0
+      },
+      "accuracy": 0.8195454545454546,
+      "macro avg": {
+        "precision": 0.6990238961184274,
+        "recall": 0.7061668635333003,
+        "f1-score": 0.7012028233437101,
+        "support": 4400.0
+      },
+      "weighted avg": {
+        "precision": 0.8166886822571161,
+        "recall": 0.8195454545454546,
+        "f1-score": 0.8176743200974828,
+        "support": 4400.0
+      }
+    },
+    "cm": [
+      [
+        1926,
+        82,
+        81,
+        1,
+        4
+      ],
+      [
+        122,
+        122,
+        81,
+        1,
+        4
+      ],
+      [
+        84,
+        72,
+        1150,
+        75,
+        44
+      ],
+      [
+        2,
+        1,
+        43,
+        122,
+        22
+      ],
+      [
+        2,
+        4,
+        43,
+        26,
+        286
+      ]
+    ],
+    "coverage_curve": [
+      {
+        "cov_pct": 50,
+        "acc": 96.41,
+        "qwk": 0.9788
+      },
+      {
+        "cov_pct": 60,
+        "acc": 94.81,
+        "qwk": 0.9675
+      },
+      {
+        "cov_pct": 70,
+        "acc": 92.95,
+        "qwk": 0.9566
+      },
+      {
+        "cov_pct": 80,
+        "acc": 90.0,
+        "qwk": 0.9383
+      },
+      {
+        "cov_pct": 90,
+        "acc": 86.29,
+        "qwk": 0.9137
+      },
+      {
+        "cov_pct": 100,
+        "acc": 81.95,
+        "qwk": 0.8838
+      }
+    ]
+  },
+  "qualitative_live": [
+    {
+      "input": "Stage 0: No DR",
+      "pred": "No DR",
+      "conf": 98.3,
+      "cum": 100.0,
+      "std": 1.07,
+      "ms": 3803.9
+    },
+    {
+      "input": "Stage 2: Moderate",
+      "pred": "Moderate",
+      "conf": 86.65,
+      "cum": 97.91,
+      "std": 6.75,
+      "ms": 2870.6
+    },
+    {
+      "input": "Stage 3: Severe",
+      "pred": "Severe",
+      "conf": 95.74,
+      "cum": 98.42,
+      "std": 0.8,
+      "ms": 2836.7
+    },
+    {
+      "input": "Stage 4: PDR",
+      "pred": "Proliferative DR",
+      "conf": 85.69,
+      "cum": 85.69,
+      "std": 1.97,
+      "ms": 2843.8
+    }
+  ]
+}

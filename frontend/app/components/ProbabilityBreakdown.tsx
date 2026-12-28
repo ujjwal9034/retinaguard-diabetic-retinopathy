@@ -11,6 +11,18 @@ export default function ProbabilityBreakdown({
   probabilities,
   predictedSeverity,
 }: ProbabilityBreakdownProps) {
+  const topStage = probabilities.reduce(
+    (best, cur) => (cur.mean_confidence > best.mean_confidence ? cur : best),
+    probabilities[0] ?? { severity_level: predictedSeverity, mean_confidence: 0, label: "", uncertainty: 0 }
+  );
+  const cumulativeRisk = Math.min(
+    100,
+    probabilities
+      .filter((p) => p.severity_level >= predictedSeverity)
+      .reduce((acc, p) => acc + p.mean_confidence, 0)
+  );
+  const isSplitGuard = predictedSeverity > 0 && topStage.severity_level < predictedSeverity;
+
   return (
     <div className="print-card bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -19,12 +31,21 @@ export default function ProbabilityBreakdown({
             Stage-by-Stage Probability Breakdown
           </h3>
           <p className="text-xs text-slate-400">
-            Confidence percentage for each of the 5 Diabetic Retinopathy stages
+            {isSplitGuard
+              ? `Probabilities split across adjacent stages — combined Stage ${predictedSeverity}+ risk is ${cumulativeRisk.toFixed(1)}%`
+              : "Confidence percentage for each of the 5 Diabetic Retinopathy stages"}
           </p>
         </div>
-        <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
-          5 DR Stages
-        </span>
+        <div className="flex items-center gap-2">
+          {isSplitGuard && (
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              Safety Guard • Stage {predictedSeverity}+ Risk: {cumulativeRisk.toFixed(1)}%
+            </span>
+          )}
+          <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+            5 DR Stages
+          </span>
+        </div>
       </div>
 
       <div className="space-y-3">

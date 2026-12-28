@@ -272,17 +272,36 @@ export default function EyeDiagnosticCard({
               <p className="text-[11px] text-slate-400">{severityMeta.clinicalNote}</p>
             </div>
 
-            <div className="print-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                Model Confidence
-              </p>
-              <p className="text-2xl font-bold text-slate-100">
-                {result.confidence_score}%
-              </p>
-              <p className="text-[11px] text-slate-400">
-                Tested {result.telemetry?.mc_passes ?? 30} times for stable accuracy
-              </p>
-            </div>
+            {(() => {
+              const probs = result.class_probabilities ?? [];
+              const topItem = probs.reduce(
+                (best, cur) => (cur.mean_confidence > best.mean_confidence ? cur : best),
+                probs[0] ?? { severity_level: result.severity_level, mean_confidence: result.confidence_score }
+              );
+              const cumPct =
+                result.cumulative_stage_confidence ??
+                probs
+                  .filter((p) => p.severity_level >= result.severity_level)
+                  .reduce((acc, p) => acc + p.mean_confidence, 0);
+              const isSplit =
+                Boolean(result.escalated_from_split) ||
+                (result.severity_level > 0 && topItem.severity_level < result.severity_level);
+              return (
+                <div className="print-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] uppercase tracking-wider text-slate-400">
+                    {isSplit ? `Stage ${result.severity_level}+ Combined Risk` : "Model Confidence"}
+                  </p>
+                  <p className="text-2xl font-bold text-slate-100">
+                    {isSplit ? `${Math.min(100, cumPct).toFixed(1)}%` : `${result.confidence_score}%`}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {isSplit
+                      ? `Split across nearby stages (exact Stage ${result.severity_level}: ${result.confidence_score}%)`
+                      : `4-view deterministic TTA + ${result.telemetry?.mc_passes ?? 30}-pass check`}
+                  </p>
+                </div>
+              );
+            })()}
 
             <div className="print-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
               <p className="text-[11px] uppercase tracking-wider text-slate-400">
