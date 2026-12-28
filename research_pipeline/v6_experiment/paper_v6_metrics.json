@@ -132,34 +132,34 @@
     {
       "input": "Stage 0: No DR",
       "pred": "No DR",
-      "conf": 98.3,
+      "conf": 98.15,
       "cum": 100.0,
-      "std": 1.07,
-      "ms": 3803.9
+      "std": 1.01,
+      "ms": 2233.2
     },
     {
       "input": "Stage 2: Moderate",
       "pred": "Moderate",
-      "conf": 86.65,
-      "cum": 97.91,
-      "std": 6.75,
-      "ms": 2870.6
+      "conf": 85.81,
+      "cum": 97.36,
+      "std": 6.87,
+      "ms": 2175.6
     },
     {
       "input": "Stage 3: Severe",
       "pred": "Severe",
-      "conf": 95.74,
-      "cum": 98.42,
-      "std": 0.8,
-      "ms": 2836.7
+      "conf": 95.04,
+      "cum": 98.22,
+      "std": 1.35,
+      "ms": 2150.1
     },
     {
       "input": "Stage 4: PDR",
       "pred": "Proliferative DR",
-      "conf": 85.69,
-      "cum": 85.69,
-      "std": 1.97,
-      "ms": 2843.8
+      "conf": 86.33,
+      "cum": 86.33,
+      "std": 3.41,
+      "ms": 2145.3
     }
   ]
 }

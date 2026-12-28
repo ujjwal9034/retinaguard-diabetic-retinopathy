@@ -1,6 +1,4 @@
-import asyncio
 import base64
-import hashlib
 import io
 import time
 from pathlib import Path
@@ -47,8 +45,6 @@ def resolve_ckpt(filename: str) -> Path:
 V2S_WEIGHTS = resolve_ckpt("v6_v2s_clahe_320_best.pth")
 CNX_WEIGHTS = resolve_ckpt("v6_convnext_bg_288_best.pth")
 DN_WEIGHTS = resolve_ckpt("v6_densenet_bg_320_best.pth")
-
-_mc_rng_lock = asyncio.Lock()
 
 
 # 2. Preprocessing (Tight Crop + Camera-Agnostic 2.5% Rim Mask + Dual Contrast Views)
@@ -176,11 +172,16 @@ def decode_hybrid_ordinal(mean_probs: np.ndarray) -> int:
     return pred
 
 
-def build_4view_batch(tensor_1x: torch.Tensor) -> torch.Tensor:
+def build_mc_tta_batch(tensor_1x: torch.Tensor, passes: int = MC_PASSES) -> torch.Tensor:
+    """Build balanced multi-view batch (orig, hflip, vflip, hvflip) for 30-pass MC-TTA."""
     xh = torch.flip(tensor_1x, [3])
     xv = torch.flip(tensor_1x, [2])
     xhv = torch.flip(xh, [2])
-    return torch.cat([tensor_1x, xh, xv, xhv], dim=0)
+    base = [tensor_1x, xh, xv, xhv]
+    reps = passes // 4
+    rem = passes % 4
+    chunks = [v.repeat(reps + (1 if idx < rem else 0), 1, 1, 1) for idx, v in enumerate(base)]
+    return torch.cat(chunks, dim=0)
 
 
 def assess_fundus_quality(img_pil: Image.Image) -> dict:
@@ -345,44 +346,22 @@ async def predict(image: UploadFile = File(...)):
     disp_rgb_u8 = np.array(img_pil.resize((disp_w, disp_h), Image.Resampling.LANCZOS), dtype=np.uint8)
     resized_pil = Image.fromarray(disp_rgb_u8)
 
-    # --- 1. 100% Deterministic 4-View eval() Ensemble Classification (Zero dropout drift!) ---
-    set_dropout_only(v2s_model, False)
-    set_dropout_only(cnx_model, False)
-    set_dropout_only(dn_model, False)
+    # --- 1. Live 30-Pass Monte Carlo Dropout + 4-View TTA (Prediction Mean & Epistemic Doubt ±σ) ---
+    set_dropout_only(v2s_model, True)
+    set_dropout_only(cnx_model, True)
+    set_dropout_only(dn_model, True)
 
     with torch.no_grad():
+        c_mc = build_mc_tta_batch(c320_t, MC_PASSES)
+        b2_mc = build_mc_tta_batch(b288_t, MC_PASSES)
+        b3_mc = build_mc_tta_batch(b320_t, MC_PASSES)
         with torch.autocast(device.type, dtype=torch.float16, enabled=(device.type in ("mps", "cuda"))):
-            pv_4 = F.softmax(v2s_model(build_4view_batch(c320_t)).float(), dim=1).mean(0).cpu().numpy()
-            pc_4 = F.softmax(cnx_model(build_4view_batch(b288_t)).float(), dim=1).mean(0).cpu().numpy()
-            pd_4 = F.softmax(dn_model(build_4view_batch(b320_t)).float(), dim=1).mean(0).cpu().numpy()
-
-    p_raw = W_V2S * pv_4 + W_CNX * pc_4 + W_DN * pd_4
-    mean_probs = apply_power_scale(p_raw[None, :], POWER_ALPHA)[0]
-
-    # --- 2. Image-Hash-Seeded Batched 30-Pass MC-TTA Epistemic Uncertainty (±σ) ---
-    img_seed = int.from_bytes(hashlib.sha256(cleaned_320.tobytes()).digest()[:4], "big")
-    half_n = MC_PASSES // 2
-    async with _mc_rng_lock:
-        torch.manual_seed(img_seed)
-        if device.type == "mps":
-            torch.mps.manual_seed(img_seed)
-        elif device.type == "cuda":
-            torch.cuda.manual_seed_all(img_seed)
-
-        set_dropout_only(v2s_model, True)
-        set_dropout_only(cnx_model, True)
-        set_dropout_only(dn_model, True)
-
-        with torch.no_grad():
-            c_mc = torch.cat([c320_t.repeat(half_n, 1, 1, 1), torch.flip(c320_t, [3]).repeat(half_n, 1, 1, 1)], dim=0)
-            b2_mc = torch.cat([b288_t.repeat(half_n, 1, 1, 1), torch.flip(b288_t, [3]).repeat(half_n, 1, 1, 1)], dim=0)
-            b3_mc = torch.cat([b320_t.repeat(half_n, 1, 1, 1), torch.flip(b320_t, [3]).repeat(half_n, 1, 1, 1)], dim=0)
-            with torch.autocast(device.type, dtype=torch.float16, enabled=(device.type in ("mps", "cuda"))):
-                mc_v = F.softmax(v2s_model(c_mc).float(), dim=1).cpu().numpy()
-                mc_c = F.softmax(cnx_model(b2_mc).float(), dim=1).cpu().numpy()
-                mc_d = F.softmax(dn_model(b3_mc).float(), dim=1).cpu().numpy()
+            mc_v = F.softmax(v2s_model(c_mc).float(), dim=1).cpu().numpy()
+            mc_c = F.softmax(cnx_model(b2_mc).float(), dim=1).cpu().numpy()
+            mc_d = F.softmax(dn_model(b3_mc).float(), dim=1).cpu().numpy()
 
     mc_blend = apply_power_scale(W_V2S * mc_v + W_CNX * mc_c + W_DN * mc_d, POWER_ALPHA)
+    mean_probs = np.mean(mc_blend, axis=0)
     std_probs = np.std(mc_blend, axis=0)
 
     argmax_idx = int(np.argmax(mean_probs))
@@ -403,7 +382,7 @@ async def predict(image: UploadFile = File(...)):
         for idx, cls in enumerate(classes)
     ]
 
-    # --- 3. Deterministic ROI-Masked LayerCAM Generation ---
+    # --- 2. Deterministic ROI-Masked LayerCAM Generation ---
     set_dropout_only(v2s_model, False)
     targets = [ClassifierOutputTarget(predictions_class_idx)]
     grayscale_cam = cam(input_tensor=c320_t, targets=targets)[0, :]

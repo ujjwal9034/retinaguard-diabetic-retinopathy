@@ -1,6 +1,6 @@
 # RetinaGuard AI — V6 5-Cohort Diabetic Retinopathy Screening & Patient Tracking
 
-A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It grades all **5 Diabetic Retinopathy stages (0–4)** from retinal fundus scans using a **V6 Heterogeneous 3-Model Ensemble** trained on camera-unbiased, rim-cleaned scans across **5 international cohorts (`21,984` scans)**, runs **100% deterministic 4-view inference + seeded 30-pass doubt checks** (zero repeated-click class flipping), visualizes affected retinal lesions via **ROI-Masked LayerCAM** and a **Ben Graham Lesion View**, and separates **Doctor** and **Patient** records.
+A full-stack **Diabetic Retinopathy (DR)** screening web application built with **Next.js**, **Express + SQLite**, and **PyTorch FastAPI**. It grades all **5 Diabetic Retinopathy stages (0–4)** from retinal fundus scans using **V6 RetinaGuard** (**EfficientNetV2-S** core + **ConvNeXt-Tiny** + **DenseNet-121** trained across **5 international cohorts, `21,984` scans**), uses **30-pass Monte Carlo Dropout (`MC-TTA`)** for live confidence & doubt estimation (`±σ`), visualizes affected retinal lesions via **Circular Rim-Masked LayerCAM / Grad-CAM** + **CLAHE** + **Ben Graham Lesion View**, and separates **Doctor** and **Patient** records.
 
 ---
 
@@ -10,7 +10,7 @@ A full-stack **Diabetic Retinopathy (DR)** screening web application built with 
   - **ConvNeXt-Tiny (`288×288`)** pretrained on ImageNet-22k with **Ben Graham** local contrast (`35%` weight)
   - **DenseNet-121 (`320×320`)** with **Ben Graham** local contrast (`35%` weight)
   - Plus **Camera-Agnostic 2.5% Rim Masking**, **Power Temperature Calibration (`α = 1.2771`, `0.0109 ECE`)**, and **Hybrid Cumulative Safety Decoding**.
-- **100% Deterministic Grading + 30-Pass Doubt Check**: Uses deterministic 4-view `eval()` TTA for prediction consistency (same image always produces the exact same grade) paired with batched image-hash-seeded **30-pass MC-TTA** (`±%` std and predictive entropy) to flag borderline scans for doctor review.
+- **Live 30-Pass Monte Carlo Dropout (`MC-TTA`)**: Runs 30 Monte Carlo dropout forward passes across 4 geometric views (`p = 0.3` dropout active) to compute realistic prediction confidence, epistemic doubt (`±%` std), and predictive entropy, automatically flagging borderline scans for doctor review while keeping predictions consistent.
 - **Dual Explainable AI Views (`ROI-Masked LayerCAM` + `Ben Graham Lesion View`)**: Masks attention strictly inside the circular retinal field (zero black-border spillover) and provides an interactive **Lesion View** contrast toggle, opacity slider, and side-by-side comparison.
 - **Photo Quality Gatekeeper**: Automatically rejects blank, dark, blurry, or non-eye uploads (`HTTP 422`) before AI grading.
 - **Role-Based Doctor & Patient Portals**:
