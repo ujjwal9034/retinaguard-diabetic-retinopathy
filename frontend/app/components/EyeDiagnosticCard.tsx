@@ -297,7 +297,7 @@ export default function EyeDiagnosticCard({
                   <p className="text-[11px] text-slate-400">
                     {isSplit
                       ? `Split across nearby stages (exact Stage ${result.severity_level}: ${result.confidence_score}%)`
-                      : `4-view deterministic TTA + ${result.telemetry?.mc_passes ?? 30}-pass check`}
+                      : `Tested ${result.telemetry?.mc_passes ?? 30} times for stable accuracy`}
                   </p>
                 </div>
               );
